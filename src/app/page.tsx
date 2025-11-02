@@ -6,9 +6,17 @@ import { Button } from '@/components/ui/button';
 import { MovieCard } from '@/components/MovieCard';
 import { MovieCardSkeleton } from '@/components/MovieCardSkeleton';
 import { MovieDetailModal } from '@/components/MovieDetailModal';
-import { Search, Film } from 'lucide-react';
+import { Search, Film, Tv, TrendingUp, Calendar } from 'lucide-react';
 import { TMDB_API_KEY, TMDB_BASE_URL } from '@/lib/tmdb';
 import type { Movie } from './types';
+
+type ViewMode = 'popular' | 'top_rated' | 'now_playing';
+
+const viewModeConfig = {
+  popular: { label: 'Popular', path: '/movie/popular', icon: TrendingUp },
+  top_rated: { label: 'Top Rated', path: '/movie/top_rated', icon: Tv },
+  now_playing: { label: 'Now Playing', path: '/movie/now_playing', icon: Calendar },
+};
 
 export default function Home() {
   const [movies, setMovies] = useState<Movie[]>([]);
@@ -16,6 +24,7 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedMovieId, setSelectedMovieId] = useState<number | null>(null);
+  const [currentView, setCurrentView] = useState<ViewMode>('popular');
 
   const fetchMovies = async (url: string) => {
     setLoading(true);
@@ -33,9 +42,13 @@ export default function Home() {
   };
 
   useEffect(() => {
-    const popularMoviesUrl = `${TMDB_BASE_URL}/movie/popular?api_key=${TMDB_API_KEY}`;
-    fetchMovies(popularMoviesUrl);
-  }, []);
+    // This effect runs when the component mounts or when currentView changes,
+    // as long as there is no active search query.
+    if (!searchQuery.trim()) {
+      const url = `${TMDB_BASE_URL}${viewModeConfig[currentView].path}?api_key=${TMDB_API_KEY}`;
+      fetchMovies(url);
+    }
+  }, [currentView, searchQuery]);
 
   const handleSearch = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -43,8 +56,9 @@ export default function Home() {
       const searchUrl = `${TMDB_BASE_URL}/search/movie?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(searchQuery)}`;
       fetchMovies(searchUrl);
     } else {
-      const popularMoviesUrl = `${TMDB_BASE_URL}/movie/popular?api_key=${TMDB_API_KEY}`;
-      fetchMovies(popularMoviesUrl);
+      // If search is cleared, fetch based on the current view
+      const url = `${TMDB_BASE_URL}${viewModeConfig[currentView].path}?api_key=${TMDB_API_KEY}`;
+      fetchMovies(url);
     }
   };
   
@@ -55,10 +69,14 @@ export default function Home() {
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
-    // Delay resetting movie ID to allow for exit animation
     setTimeout(() => {
       setSelectedMovieId(null);
     }, 300);
+  };
+
+  const handleViewChange = (view: ViewMode) => {
+    setSearchQuery(''); // Clear search when changing view
+    setCurrentView(view);
   };
 
   return (
@@ -69,19 +87,40 @@ export default function Home() {
           <p className="text-lg text-muted-foreground">Your modern guide to the world of cinema.</p>
         </header>
 
-        <form onSubmit={handleSearch} className="max-w-2xl mx-auto mb-12 flex gap-2">
-          <Input
-            type="search"
-            placeholder="Search for a movie..."
-            className="h-12 text-lg"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          <Button type="submit" size="lg" className="h-12">
-            <Search className="w-6 h-6" />
-            <span className="sr-only">Search</span>
-          </Button>
-        </form>
+        <div className="max-w-3xl mx-auto mb-8 flex flex-col sm:flex-row gap-4">
+          <form onSubmit={handleSearch} className="flex-grow flex gap-2">
+            <Input
+              type="search"
+              placeholder="Search for a movie..."
+              className="h-12 text-lg"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <Button type="submit" size="lg" className="h-12 px-4">
+              <Search className="w-6 h-6" />
+              <span className="sr-only">Search</span>
+            </Button>
+          </form>
+        </div>
+
+        <div className="flex justify-center mb-12">
+          <div className="bg-card p-1 rounded-lg flex items-center gap-1 border">
+            {(Object.keys(viewModeConfig) as ViewMode[]).map((view) => {
+              const { label, icon: Icon } = viewModeConfig[view];
+              return (
+                <Button
+                  key={view}
+                  variant={currentView === view ? 'secondary' : 'ghost'}
+                  onClick={() => handleViewChange(view)}
+                  className="px-4 py-2 text-sm sm:text-base"
+                >
+                  <Icon className="mr-2 h-4 w-4" />
+                  {label}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
 
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
